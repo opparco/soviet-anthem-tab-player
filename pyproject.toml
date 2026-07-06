@@ -1,5 +1,5 @@
 [project]
-name = "anthem-player"
+name = "soviet-anthem-tab-player"
 version = "0.1.0"
 description = "Soviet anthem guitar tab renderer (Karplus-Strong synthesis)"
 readme = "README.md"

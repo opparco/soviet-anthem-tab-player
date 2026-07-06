@@ -1,4 +1,4 @@
-# anthem-player
+# soviet-anthem-tab-player
 
 ソ連国歌ギターTAB譜(`Soviet_Anthem.txt`)をKarplus-Strong合成でWAVに書き出すツール。
 リズムは公式スコア(4/4・四分音符=76)と1977年録音に合わせてあります。
@@ -6,8 +6,8 @@
 ## セットアップ
 
 ```
-uv init --python 3.12 anthem-player   # 既にこのフォルダがあるなら不要
-cd anthem-player
+uv init --python 3.12 soviet-anthem-tab-player   # 既にこのフォルダがあるなら不要
+cd soviet-anthem-tab-player
 uv add numpy
 ```
 

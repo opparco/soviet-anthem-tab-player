@@ -1,14 +1,14 @@
 """Soviet anthem guitar tab player.
 
-Renders the capo-3 chord/melody arrangement to a WAV file using
-Karplus-Strong plucked-string synthesis.
+Renders the standard-tuning ASCII tab in Soviet_Anthem.txt to a WAV file
+using Karplus-Strong plucked-string synthesis. The rhythm grid is matched
+to the official score (4/4, quarter = 76) and the 1977 recording.
 
 Usage:
-    uv run main.py                          # all phrases once, 60 BPM
-    uv run main.py --phrases 7 --loop 4     # loop phrase 7 four times
-    uv run main.py --phrases 1-4 --bpm 46   # phrases 1..4, slow tempo
-    uv run main.py --song --bpm 76          # full song form (3 repeats + ending)
-    uv run main.py --tab Soviet_Anthem.txt  # render the original standard-tuning tab
+    uv run main.py                       # render the tab at 76 BPM
+    uv run main.py --bpm 60 --loop 2     # slower, played twice
+    uv run main.py --tab-chords          # add strummed chord backing
+    uv run main.py --tab-retab           # print a rhythm-accurate retab
 """
 
 from __future__ import annotations
@@ -21,11 +21,7 @@ import numpy as np
 
 SR = 44100
 
-# Open-string MIDI notes with capo on 3rd fret (E A D G B e -> +3 semitones).
-# Index: 0 = high e, 1 = B, 2 = G, 3 = D, 4 = A, 5 = low E.
-BASE_MIDI = [67, 62, 58, 53, 48, 43]
-
-# Standard tuning for ASCII tab input (top line high e, bottom line low E).
+# Standard tuning (top line high e, bottom line low E).
 STANDARD_MIDI = [64, 59, 55, 50, 45, 40]
 
 # Rhythmic layout for Soviet_Anthem.txt, matched against the official score
@@ -83,93 +79,6 @@ CHORD_VOICINGS = {
     "G/B": [(0, 3), (1, 0), (2, 0), (3, 0), (4, 2)],
 }
 
-# Measures per phrase.
-MEASURES = [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5]
-
-# Chord per measure, taken from the tab headers at their actual column
-# positions. "NC" = pickup measure with no chord; None = no chord marked
-# (previous chord continues). Note phrase 1 has 5 measures and its first
-# measure (the pickup) carries no chord symbol.
-CHORDS = [
-    ["NC", "C", "Em", "F", "C"],          # 1
-    ["Dm", "D/C", None, "G"],             # 2
-    ["C", "G", "Am", "Em"],               # 3
-    ["F", "C", "D7", "G"],                # 4
-    ["C", "G", None, None],               # 5
-    ["Am", "Em", None, None],             # 6
-    ["F", None, None, None],              # 7
-    ["Dm", "G", "C", None],               # 8
-    ["Dm", "E", "Am", None],              # 9
-    ["F", "C", "D7", "G"],                # 10
-    ["F", "C", "G", None, "C"],           # 11
-]
-
-NAMES = [
-    "冒頭", "下降ライン", "主題の展開", "前半の締め", "経過句", "短調の応答",
-    "Fの反復句", "サビへの接続", "Eへの転回", "終結句(3回反復)", "エンディング",
-]
-
-# Note events per phrase: (measure, beat, string, fret).
-# Beats are 0-based quarter notes; .5 = eighth-note offbeat.
-PHRASES = [
-    # 1. Intro: C Em F C
-    [(0, 3, 2, 0), (1, 0, 1, 1), (1, 0, 4, 3), (1, 2, 2, 0), (1, 3.5, 2, 2),
-     (2, 0, 1, 0), (2, 0, 5, 0), (2, 2, 3, 2), (2, 3, 3, 2),
-     (3, 0, 2, 2), (3, 0, 5, 1), (3, 2, 2, 0), (3, 3.5, 3, 3),
-     (4, 0, 2, 0), (4, 0, 4, 3), (4, 2, 4, 3), (4, 3, 4, 3)],
-    # 2. Dm D/C G
-    [(0, 0, 0, 1), (0, 0, 1, 3), (0, 0, 2, 2), (0, 0, 3, 0), (0, 2, 3, 0), (0, 3, 3, 2),
-     (1, 0, 3, 3), (1, 0, 4, 3), (1, 2, 3, 3), (1, 3, 2, 0),
-     (2, 0, 2, 2), (2, 0, 4, 3), (2, 2, 1, 0), (2, 3, 1, 1),
-     (3, 0, 1, 3), (3, 0, 5, 3), (3, 3, 2, 0)],
-    # 3. C G Am Em
-    [(0, 0, 0, 0), (0, 0, 4, 3), (0, 2, 1, 3), (0, 3.5, 1, 1),
-     (1, 0, 1, 3), (1, 0, 5, 3), (1, 2, 1, 0), (1, 3, 2, 0),
-     (2, 0, 1, 1), (2, 0, 4, 0), (2, 2, 1, 0), (2, 3.5, 2, 2),
-     (3, 0, 1, 0), (3, 0, 5, 0), (3, 2, 3, 2), (3, 3, 3, 2)],
-    # 4. F C D7 G
-    [(0, 0, 2, 2), (0, 0, 5, 1), (0, 2, 2, 0), (0, 3, 3, 3),
-     (1, 0, 2, 0), (1, 0, 4, 3), (1, 2, 4, 3), (1, 3, 4, 3),
-     (2, 0, 1, 1), (2, 0, 3, 0), (2, 2, 1, 0), (2, 3.5, 2, 2),
-     (3, 0, 2, 0), (3, 0, 5, 3)],
-    # 5. C G transition
-    [(0, 0, 0, 0), (0, 0, 4, 3),
-     (1, 0, 1, 3), (1, 0, 5, 3), (1, 1, 1, 1), (1, 2, 1, 0), (1, 3, 1, 1),
-     (2, 0, 1, 3), (2, 0, 5, 3), (2, 2, 1, 0), (2, 3, 2, 0),
-     (3, 0, 2, 0), (3, 1, 2, 2), (3, 2, 1, 0)],
-    # 6. Am Em
-    [(0, 0, 1, 1), (0, 0, 4, 0),
-     (1, 0, 1, 0), (1, 0, 5, 0), (1, 1, 2, 2), (1, 2, 2, 0), (1, 3, 2, 2),
-     (2, 0, 1, 0), (2, 3, 3, 2),
-     (3, 0, 3, 2)],
-    # 7. F barre figure
-    [(0, 0, 1, 1), (0, 0, 5, 1), (0, 2, 2, 2), (0, 3.5, 1, 0),
-     (1, 0, 1, 1), (1, 2, 2, 2), (1, 3.5, 1, 0),
-     (2, 0, 1, 1), (2, 2, 2, 2), (2, 3, 1, 1),
-     (3, 0, 0, 1), (3, 0, 5, 1)],
-    # 8. Dm G C
-    [(0, 0, 0, 1), (0, 0, 3, 0),
-     (1, 0, 0, 0), (1, 0, 4, 3), (1, 0, 5, 3), (1, 1, 1, 3), (1, 2, 1, 1), (1, 3, 1, 3),
-     (2, 0, 0, 0), (2, 0, 4, 3), (2, 3, 1, 1),
-     (3, 0, 1, 1)],
-    # 9. Dm E Am
-    [(0, 0, 1, 3), (0, 0, 3, 0),
-     (1, 0, 1, 1), (1, 1, 1, 0), (1, 2, 2, 2), (1, 3, 1, 0),
-     (2, 0, 1, 1), (2, 0, 4, 0), (2, 3, 2, 2),
-     (3, 0, 2, 2)],
-    # 10. F C D7 G (played 3 times in the full form)
-    [(0, 0, 1, 1), (0, 0, 5, 1), (0, 2, 1, 0), (0, 3, 2, 2),
-     (1, 0, 2, 0), (1, 0, 4, 3), (1, 2, 4, 3), (1, 3.5, 4, 3),
-     (2, 0, 1, 1), (2, 0, 3, 0), (2, 2, 1, 0), (2, 3, 2, 2),
-     (3, 0, 2, 0), (3, 0, 5, 3), (3, 3, 2, 0)],
-    # 11. Ending: F C G ... C
-    [(0, 0, 1, 1), (0, 0, 5, 1), (0, 2, 1, 0), (0, 3, 2, 2),
-     (1, 0, 2, 0), (1, 0, 4, 3), (1, 2, 4, 3), (1, 3.5, 4, 3),
-     (2, 0, 2, 0), (2, 0, 5, 3),
-     (3, 0, 2, 2), (3, 2, 1, 0),
-     (4, 0, 1, 1), (4, 0, 4, 3)],
-]
-
 _buf_cache: dict[int, np.ndarray] = {}
 
 
@@ -196,52 +105,6 @@ def click(accent: bool) -> np.ndarray:
     freq = 1568.0 if accent else 1047.0
     env = np.exp(-t * 90.0)
     return np.sin(2 * np.pi * freq * t) * env * (0.20 if accent else 0.12)
-
-
-def render(phrase_indices: list[int], bpm: int, with_click: bool,
-           count_in: bool, loops: int) -> np.ndarray:
-    spb = 60.0 / bpm  # seconds per beat
-
-    # Flatten the phrase sequence into (beat, string, midi) events.
-    events: list[tuple[float, int, int]] = []
-    offset = 0.0
-    for pi in phrase_indices:
-        for meas, beat, string, fret in PHRASES[pi]:
-            events.append((offset + meas * 4 + beat, string, BASE_MIDI[string] + fret))
-        offset += MEASURES[pi] * 4
-    total_beats = offset
-
-    lead = 4.0 if count_in else 0.0
-    loop_len = total_beats * spb
-    total_sec = lead * spb + loop_len * loops + 2.0  # tail for ring-out
-    mix = np.zeros(int(SR * total_sec), dtype=np.float64)
-
-    def add(sig: np.ndarray, t: float) -> None:
-        i = int(t * SR)
-        j = min(i + len(sig), len(mix))
-        mix[i:j] += sig[: j - i]
-
-    if count_in:
-        for b in range(4):
-            add(click(b == 0), b * spb)
-
-    events.sort(key=lambda e: (e[0], -e[1]))  # low strings first for strum
-    for lp in range(loops):
-        base = lead * spb + lp * loop_len
-        prev_beat, k = -1.0, 0
-        for beat, string, midi in events:
-            k = 0 if beat != prev_beat else k + 1
-            prev_beat = beat
-            vol = 0.32 if string >= 3 else 0.45
-            add(karplus_strong(midi) * vol, base + beat * spb + k * 0.013)
-        if with_click:
-            for b in range(int(total_beats)):
-                add(click(b % 4 == 0), base + b * spb)
-
-    peak = np.max(np.abs(mix))
-    if peak > 0:
-        mix *= 0.85 / peak
-    return mix
 
 
 def parse_tab_blocks(path: str) -> list[list[str]]:
@@ -274,61 +137,16 @@ def parse_fret_token(line: str, col: int) -> tuple[int, int] | None:
     return int(line[col:end]), end - col
 
 
-def tab_events(path: str, columns_per_beat: float,
-               rhythm: str) -> tuple[list[tuple[float, int, int]], float]:
-    """Convert ASCII tab columns into (beat, string, midi) events.
-
-    The source file has no explicit rhythm notation, so horizontal spacing is
-    interpreted as proportional time. columns_per_beat controls that scale.
-    """
-    if rhythm == "proportional" and columns_per_beat <= 0:
-        raise SystemExit("--tab-columns-per-beat must be greater than zero")
-
+def tab_events(path: str) -> tuple[list[tuple[float, int, int]], float]:
+    """Convert ASCII tab columns into (beat, string, midi) events using the
+    anthem attack grids."""
     events: list[tuple[float, int, int]] = []
     offset = 0.0
     blocks = parse_tab_blocks(path)
-    if rhythm == "anthem" and len(blocks) != len(ANTHEM_TAB_BLOCK_BEATS):
-        raise SystemExit(f"--tab-rhythm anthem expects {len(ANTHEM_TAB_BLOCK_BEATS)} "
-                         f"tab blocks, found {len(blocks)}")
+    if len(blocks) != len(ANTHEM_TAB_BLOCK_BEATS):
+        raise SystemExit(f"expected {len(ANTHEM_TAB_BLOCK_BEATS)} tab blocks, "
+                         f"found {len(blocks)}")
 
-    for block_index, block in enumerate(blocks):
-        width = max(len(line) for line in block)
-        beat_by_col: dict[int, float] | None = None
-        if rhythm == "anthem":
-            attack_cols = sorted({
-                col
-                for line in block
-                for col, ch in enumerate(line)
-                if ch.isdigit() and not (col > 0 and line[col - 1].isdigit())
-            })
-            attack_beats = ANTHEM_TAB_ATTACK_BEATS[block_index]
-            if len(attack_cols) != len(attack_beats):
-                raise SystemExit(f"tab block {block_index + 1}: {len(attack_cols)} attack columns "
-                                 f"but {len(attack_beats)} grid beats")
-            beat_by_col = dict(zip(attack_cols, attack_beats))
-            block_beats = ANTHEM_TAB_BLOCK_BEATS[block_index]
-        else:
-            block_beats = width / columns_per_beat
-        for string, line in enumerate(block):
-            col = 0
-            while col < len(line):
-                token = parse_fret_token(line, col)
-                if token is None:
-                    col += 1
-                    continue
-                fret, size = token
-                local_beat = beat_by_col[col] if beat_by_col is not None else col / width * block_beats
-                beat = offset + local_beat
-                events.append((beat, string, STANDARD_MIDI[string] + fret))
-                col += size
-        offset += block_beats
-    return events, offset
-
-
-def print_tab_grid(path: str) -> None:
-    blocks = parse_tab_blocks(path)
-    if len(blocks) != len(ANTHEM_TAB_ATTACK_BEATS):
-        raise SystemExit(f"expected {len(ANTHEM_TAB_ATTACK_BEATS)} tab blocks, found {len(blocks)}")
     for block_index, block in enumerate(blocks):
         attack_cols = sorted({
             col
@@ -337,8 +155,22 @@ def print_tab_grid(path: str) -> None:
             if ch.isdigit() and not (col > 0 and line[col - 1].isdigit())
         })
         attack_beats = ANTHEM_TAB_ATTACK_BEATS[block_index]
-        pairs = ", ".join(f"{col}->{beat:g}" for col, beat in zip(attack_cols, attack_beats))
-        print(f"{block_index + 1:>2}. {pairs}")
+        if len(attack_cols) != len(attack_beats):
+            raise SystemExit(f"tab block {block_index + 1}: {len(attack_cols)} attack columns "
+                             f"but {len(attack_beats)} grid beats")
+        beat_by_col = dict(zip(attack_cols, attack_beats))
+        for string, line in enumerate(block):
+            col = 0
+            while col < len(line):
+                token = parse_fret_token(line, col)
+                if token is None:
+                    col += 1
+                    continue
+                fret, size = token
+                events.append((offset + beat_by_col[col], string, STANDARD_MIDI[string] + fret))
+                col += size
+        offset += ANTHEM_TAB_BLOCK_BEATS[block_index]
+    return events, offset
 
 
 def anthem_tab_chord_events() -> list[tuple[float, str]]:
@@ -351,9 +183,48 @@ def anthem_tab_chord_events() -> list[tuple[float, str]]:
     return list(ANTHEM_TAB_CHORDS)
 
 
-def print_anthem_tab_chords() -> None:
+STRING_LABELS = "eBGDAE"
+
+
+def print_retab(path: str, bars_per_line: int = 2) -> None:
+    """Re-typeset the tab on a rhythm-accurate grid: one cell per sixteenth
+    note (2 chars wide), so a beat is 8 chars and a 4/4 bar is 32. Dotted
+    figures become visible as column positions instead of guesswork."""
+    cells_per_beat, cell_w = 4, 2
+    bar_w = 4 * cells_per_beat * cell_w
+
+    events, total_beats = tab_events(path)
+    n_bars = int(np.ceil(total_beats / 4))
+    grid = [[["-"] * bar_w for _ in range(6)] for _ in range(n_bars)]
+    for beat, string, midi in events:
+        cell = beat * cells_per_beat
+        if abs(cell - round(cell)) > 1e-6:
+            raise SystemExit(f"beat {beat:g} does not sit on the sixteenth grid")
+        bar, pos = divmod(int(round(cell)), 4 * cells_per_beat)
+        fret = str(midi - STANDARD_MIDI[string])
+        for k, ch in enumerate(fret):
+            grid[bar][string][pos * cell_w + k] = ch
+
+    chord_row = [[" "] * bar_w for _ in range(n_bars)]
     for beat, chord in ANTHEM_TAB_CHORDS:
-        print(f"beat {beat:>4g}  bar {int(beat // 4) + 1:>2}  {chord}")
+        bar, pos = divmod(int(round(beat * cells_per_beat)), 4 * cells_per_beat)
+        for k, ch in enumerate(chord):
+            chord_row[bar][pos * cell_w + k] = ch
+
+    ruler = [" "] * bar_w
+    for q in range(4):
+        ruler[q * cells_per_beat * cell_w] = str(q + 1)
+        ruler[(q * cells_per_beat + 2) * cell_w] = "+"
+
+    print(f"{Path(path).stem} (retab: 4/4, 1 cell = 16th, quarter = 76)")
+    for first in range(0, n_bars, bars_per_line):
+        bars = range(first, min(first + bars_per_line, n_bars))
+        print()
+        print("  " + " ".join("".join(chord_row[b]) for b in bars))
+        print("  " + " ".join("".join(ruler) for b in bars))
+        for s in range(6):
+            end = "|" if bars[-1] < n_bars - 1 else "||"
+            print(STRING_LABELS[s] + "|" + "|".join("".join(grid[b][s]) for b in bars) + end)
 
 
 def render_events(events: list[tuple[float, int, int]], total_beats: float, bpm: int,
@@ -374,7 +245,7 @@ def render_events(events: list[tuple[float, int, int]], total_beats: float, bpm:
         for b in range(4):
             add(click(b == 0), b * spb)
 
-    events.sort(key=lambda e: (e[0], -e[1]))
+    events.sort(key=lambda e: (e[0], -e[1]))  # low strings first for strum
     for lp in range(loops):
         base = lead * spb + lp * loop_len
         prev_beat, k = -1.0, 0
@@ -407,112 +278,37 @@ def write_wav(path: str, signal: np.ndarray) -> None:
         w.writeframes(pcm.tobytes())
 
 
-def parse_phrases(spec: str) -> list[int]:
-    """'7' -> [6]; '1-4' -> [0,1,2,3]; '1,3,5' -> [0,2,4] (1-based input)."""
-    result: list[int] = []
-    for part in spec.split(","):
-        if "-" in part:
-            lo, hi = part.split("-")
-            result.extend(range(int(lo) - 1, int(hi)))
-        else:
-            result.append(int(part) - 1)
-    for i in result:
-        if not 0 <= i < len(PHRASES):
-            raise SystemExit(f"phrase out of range: {i + 1}")
-    return result
-
-
-def chord_line(pi: int) -> str:
-    """Chord chart for one phrase. Unmarked measures show the sustained
-    chord in parentheses; the pickup measure shows N.C. (no chord)."""
-    cells: list[str] = []
-    prev: str | None = None
-    for c in CHORDS[pi]:
-        if c == "NC":
-            cells.append("N.C.")
-        elif c is None:
-            cells.append(f"({prev})" if prev else "-")
-        else:
-            cells.append(c)
-            prev = c
-    return " | ".join(cells)
-
-
-def print_chords(indices: list[int]) -> None:
-    width = max(len(NAMES[i]) for i in indices)
-    for i in indices:
-        print(f"{i + 1:>2}. {NAMES[i]:<{width}}  "
-              f"[{MEASURES[i]}小節]  {chord_line(i)}")
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description="Render the anthem tab to WAV.")
-    ap.add_argument("--bpm", type=int, default=60)
-    ap.add_argument("--phrases", default="1-11",
-                    help="e.g. '7', '1-4', '1,3,5' (default: 1-11)")
+    ap.add_argument("--tab", default="Soviet_Anthem.txt",
+                    help="ASCII tab file in standard tuning (default: Soviet_Anthem.txt)")
+    ap.add_argument("--bpm", type=int, default=76)
     ap.add_argument("--loop", type=int, default=1, help="repeat count")
-    ap.add_argument("--song", action="store_true",
-                    help="full song form: (1-10) x2, then 1-9 + ending 11")
-    ap.add_argument("--tab", default="",
-                    help="render an ASCII tab file in standard tuning, e.g. Soviet_Anthem.txt")
-    ap.add_argument("--tab-rhythm", choices=["anthem", "proportional"], default="anthem",
-                    help="rhythm interpretation for --tab (default: anthem)")
-    ap.add_argument("--tab-grid", action="store_true",
-                    help="print the anthem tab attack grid and exit")
     ap.add_argument("--tab-chords", action="store_true",
-                    help="add measure-level chord strums to --tab playback")
-    ap.add_argument("--tab-chord-chart", action="store_true",
-                    help="print the Soviet_Anthem.txt chord chart and exit")
-    ap.add_argument("--tab-columns-per-beat", type=float, default=4.0,
-                    help="horizontal spacing scale for --tab-rhythm proportional (default: 4.0)")
-    ap.add_argument("--chords", action="store_true",
-                    help="print the chord chart per phrase and exit (no WAV)")
+                    help="add strummed chord backing to the playback")
+    ap.add_argument("--tab-retab", action="store_true",
+                    help="print the tab re-typeset on a rhythm-accurate 16th grid and exit")
     ap.add_argument("--no-click", action="store_true")
     ap.add_argument("--no-count-in", action="store_true")
     ap.add_argument("-o", "--out", default="")
     args = ap.parse_args()
 
-    if args.tab_grid:
-        print_tab_grid(args.tab or "Soviet_Anthem.txt")
+    if args.tab_retab:
+        print_retab(args.tab)
         return
 
-    if args.tab_chord_chart:
-        print_anthem_tab_chords()
-        return
-
-    if args.tab:
-        events, total_beats = tab_events(args.tab, args.tab_columns_per_beat, args.tab_rhythm)
-        if not events:
-            raise SystemExit(f"no tab notes found in {args.tab}")
-        label = Path(args.tab).stem
-        out = args.out or f"anthem_{label}_{args.bpm}bpm.wav"
-        chord_events = anthem_tab_chord_events() if args.tab_chords else None
-        signal = render_events(events, total_beats, args.bpm,
-                               not args.no_click, not args.no_count_in, args.loop,
-                               chord_events)
-        write_wav(out, signal)
-        print(f"wrote {out} ({len(events)} tab notes, {total_beats * args.loop:.1f} beats "
-              f"at {args.bpm} BPM, {len(signal) / SR:.1f}s)")
-        return
-
-    if args.chords:
-        print_chords(parse_phrases(args.phrases))
-        return
-
-    if args.song:
-        # Full form: repeat 3 times; on the 3rd pass the closing phrase (10)
-        # is replaced by the ending (11).
-        seq = list(range(10)) + list(range(10)) + list(range(9)) + [10]
-        label = "song"
-    else:
-        seq = parse_phrases(args.phrases)
-        label = f"p{args.phrases.replace(',', '_').replace('-', 'to')}"
-
+    events, total_beats = tab_events(args.tab)
+    if not events:
+        raise SystemExit(f"no tab notes found in {args.tab}")
+    label = Path(args.tab).stem
     out = args.out or f"anthem_{label}_{args.bpm}bpm.wav"
-    signal = render(seq, args.bpm, not args.no_click, not args.no_count_in, args.loop)
+    chord_events = anthem_tab_chord_events() if args.tab_chords else None
+    signal = render_events(events, total_beats, args.bpm,
+                           not args.no_click, not args.no_count_in, args.loop,
+                           chord_events)
     write_wav(out, signal)
-    beats = sum(MEASURES[i] * 4 for i in seq) * args.loop
-    print(f"wrote {out} ({beats} beats at {args.bpm} BPM, {len(signal) / SR:.1f}s)")
+    print(f"wrote {out} ({len(events)} tab notes, {total_beats * args.loop:.1f} beats "
+          f"at {args.bpm} BPM, {len(signal) / SR:.1f}s)")
 
 
 if __name__ == "__main__":

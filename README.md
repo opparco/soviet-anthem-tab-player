@@ -1,9 +1,7 @@
 # anthem-player
 
-ソ連国歌ギターTAB譜をKarplus-Strong合成でWAVに書き出すツール。
-
-- デフォルト: 初心者向けカポ3アレンジを内蔵データから再生
-- `--tab`: `Soviet_Anthem.txt` のような標準チューニングASCII TABを再生
+ソ連国歌ギターTAB譜(`Soviet_Anthem.txt`)をKarplus-Strong合成でWAVに書き出すツール。
+リズムは公式スコア(4/4・四分音符=76)と1977年録音に合わせてあります。
 
 ## セットアップ
 
@@ -18,25 +16,22 @@ uv add numpy
 ## 使い方
 
 ```
-uv run main.py                        # 全フレーズ通し 60 BPM
-uv run main.py --phrases 7 --loop 4   # フレーズ7を4回ループ
-uv run main.py --phrases 1-4 --bpm 46 # フレーズ1〜4をゆっくり
-uv run main.py --song --bpm 76        # 本来の曲構成(3回反復+エンディング)
+uv run main.py                        # タブ譜を76 BPMでWAVに書き出し
+uv run main.py --bpm 60 --loop 2      # ゆっくり2回繰り返し
+uv run main.py --tab-chords           # コードストラム伴奏を追加
+uv run main.py --tab-retab            # リズム正確なグリッドでTABを再組版して表示
 uv run main.py --no-click             # クリック音なし
-uv run main.py --tab Soviet_Anthem.txt --bpm 76
-uv run main.py --tab Soviet_Anthem.txt --tab-chords --bpm 76
-uv run main.py --tab-grid             # TAB列から拍グリッドへの対応を表示
-uv run main.py --tab-chord-chart      # 標準チューニングTAB用コード進行を表示
 ```
 
-`--tab` はデフォルトで `Soviet_Anthem.txt` 向けのリズム解釈を使います。リズムは
-公式スコア(4/4・四分音符=76)と1977年録音に合わせてあります。冒頭のファンファーレは
-3.5拍(直後の8分音符アウフタクトは次の段に含まれます)、以降の各段はアウフタクト+
-2小節(8拍)です(段5はサビへのウォークアップ込み8.5拍、段9は3小節=12拍、最終段は
-コーダ込み16拍)。拍位置は `main.py` の `ANTHEM_TAB_ATTACK_BEATS` に明示しています。
-コード伴奏は `--tab-chords` で追加できます。コード進行は `main.py` の
-`ANTHEM_TAB_CHORDS` に (拍, コード) 単位で明示しています。
-単純にTABの横方向スペースだけで再生したい場合は `--tab-rhythm proportional` を使い、
-速すぎる/遅すぎる場合は `--tab-columns-per-beat` を調整してください。
+冒頭のファンファーレは3.5拍(直後の8分音符アウフタクトは次の段に含まれます)、
+以降の各段はアウフタクト+2小節(8拍)です(段5はサビへのウォークアップ込み8.5拍、
+段9は3小節=12拍、最終段はコーダ込み16拍)。拍位置は `main.py` の
+`ANTHEM_TAB_ATTACK_BEATS` に明示しています。
+コード進行は `ANTHEM_TAB_CHORDS` に (拍, コード) 単位で明示しています。
+
+`--tab-retab` は復元した拍グリッドでTABを再組版します(1マス=16分音符、
+1拍=8桁、1小節=32桁)。桁位置がそのまま音価になるので、元のTABでは
+読み取れなかった付点リズムが紙面上で確認できます。
+`uv run main.py --tab-retab > Soviet_Anthem_retab.txt` でファイルに保存できます。
 
 出力は `anthem_*.wav`(44.1kHz / 16bit / mono)。

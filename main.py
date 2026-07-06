@@ -186,7 +186,7 @@ def anthem_tab_chord_events() -> list[tuple[float, str]]:
 STRING_LABELS = "eBGDAE"
 
 
-def print_retab(path: str, bars_per_line: int = 2) -> None:
+def retab_text(path: str, bars_per_line: int = 2) -> str:
     """Re-typeset the tab on a rhythm-accurate grid: one cell per sixteenth
     note (2 chars wide), so a beat is 8 chars and a 4/4 bar is 32. Dotted
     figures become visible as column positions instead of guesswork."""
@@ -216,15 +216,62 @@ def print_retab(path: str, bars_per_line: int = 2) -> None:
         ruler[q * cells_per_beat * cell_w] = str(q + 1)
         ruler[(q * cells_per_beat + 2) * cell_w] = "+"
 
-    print(f"{Path(path).stem} (retab: 4/4, 1 cell = 16th, quarter = 76)")
+    out = [f"{Path(path).stem} (retab: 4/4, 1 cell = 16th, quarter = 76)"]
     for first in range(0, n_bars, bars_per_line):
         bars = range(first, min(first + bars_per_line, n_bars))
-        print()
-        print("  " + " ".join("".join(chord_row[b]) for b in bars))
-        print("  " + " ".join("".join(ruler) for b in bars))
+        out.append("")
+        out.append("  " + " ".join("".join(chord_row[b]) for b in bars))
+        out.append("  " + " ".join("".join(ruler) for b in bars))
         for s in range(6):
             end = "|" if bars[-1] < n_bars - 1 else "||"
-            print(STRING_LABELS[s] + "|" + "|".join("".join(grid[b][s]) for b in bars) + end)
+            out.append(STRING_LABELS[s] + "|" + "|".join("".join(grid[b][s]) for b in bars) + end)
+    return "\n".join(out)
+
+
+def export_web(path: str, out_path: str) -> None:
+    """Write docs/data.js: the tab as JSON for the GitHub Pages UI, so the
+    web page shares this file's parsing and rhythm grid instead of
+    reimplementing them."""
+    import json
+
+    events, total_beats = tab_events(path)
+    events.sort()
+    # visual note length: until the next attack on the same string (capped)
+    dur = [2.0] * len(events)
+    last_by_string: dict[int, int] = {}
+    for i, (beat, string, midi) in enumerate(events):
+        if string in last_by_string:
+            j = last_by_string[string]
+            dur[j] = min(max(beat - events[j][0], 0.25), 4.0)
+        last_by_string[string] = i
+    for string, j in last_by_string.items():
+        dur[j] = min(4.0, total_beats - events[j][0] + 2)
+
+    data = {
+        "total": total_beats,
+        "bpm": 76,
+        "events": [
+            {"beat": b, "string": s, "fret": midi - STANDARD_MIDI[s],
+             "midi": midi, "dur": round(dur[i], 3)}
+            for i, (b, s, midi) in enumerate(events)
+        ],
+        "chords": [
+            {"beat": b, "name": c,
+             "midis": [STANDARD_MIDI[s] + f
+                       for s, f in sorted(CHORD_VOICINGS[c], reverse=True)]}
+            for b, c in anthem_tab_chord_events()
+        ],
+        "blocks": [],
+        "retab": retab_text(path),
+    }
+    offset = 0.0
+    for block_beats in ANTHEM_TAB_BLOCK_BEATS:
+        data["blocks"].append({"start": offset, "beats": block_beats})
+        offset += block_beats
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(out_path).write_text("const ANTHEM_DATA = " + json.dumps(data) + ";\n",
+                              encoding="utf-8")
+    print(f"wrote {out_path} ({len(data['events'])} notes, {total_beats:g} beats)")
 
 
 def render_events(events: list[tuple[float, int, int]], total_beats: float, bpm: int,
@@ -288,13 +335,19 @@ def main() -> None:
                     help="add strummed chord backing to the playback")
     ap.add_argument("--tab-retab", action="store_true",
                     help="print the tab re-typeset on a rhythm-accurate 16th grid and exit")
+    ap.add_argument("--export-web", action="store_true",
+                    help="write docs/data.js for the GitHub Pages UI and exit")
     ap.add_argument("--no-click", action="store_true")
     ap.add_argument("--no-count-in", action="store_true")
     ap.add_argument("-o", "--out", default="")
     args = ap.parse_args()
 
     if args.tab_retab:
-        print_retab(args.tab)
+        print(retab_text(args.tab))
+        return
+
+    if args.export_web:
+        export_web(args.tab, args.out or "docs/data.js")
         return
 
     events, total_beats = tab_events(args.tab)

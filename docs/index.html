@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ソ連国歌 タブ譜プレーヤー</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎼</text></svg>">
+<style>
+  :root {
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --grid-bar: #c3c2b7;
+    --row-shade: rgba(11, 11, 11, 0.032);
+    --border: rgba(11, 11, 11, 0.10);
+    --melody: #e34948;
+    --bass: #2a78d6;
+    --gold: #b07d00;
+    --note-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0d0d0d;
+      --surface: #1a1a19;
+      --ink: #ffffff;
+      --ink-2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --grid-bar: #383835;
+      --row-shade: rgba(255, 255, 255, 0.035);
+      --border: rgba(255, 255, 255, 0.10);
+      --melody: #e66767;
+      --bass: #3987e5;
+      --gold: #eda100;
+      --note-ink: #0b0b0b;
+    }
+  }
+  :root[data-theme="light"] {
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --grid-bar: #c3c2b7;
+    --row-shade: rgba(11, 11, 11, 0.032);
+    --border: rgba(11, 11, 11, 0.10);
+    --melody: #e34948;
+    --bass: #2a78d6;
+    --gold: #b07d00;
+    --note-ink: #ffffff;
+  }
+  :root[data-theme="dark"] {
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #ffffff;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --grid-bar: #383835;
+    --row-shade: rgba(255, 255, 255, 0.035);
+    --border: rgba(255, 255, 255, 0.10);
+    --melody: #e66767;
+    --bass: #3987e5;
+    --gold: #eda100;
+    --note-ink: #0b0b0b;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--page); color: var(--ink); }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    margin: 0;
+    padding: 28px 20px 48px;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  header.masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 4px;
+  }
+  h1 { font-size: 26px; font-weight: 700; margin: 0; text-wrap: balance; }
+  .subtitle { color: var(--ink-2); font-size: 13.5px; margin: 4px 0 0; max-width: 62ch; }
+  button.theme {
+    font: inherit;
+    font-size: 12px;
+    color: var(--ink-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 13px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  button.theme:hover { color: var(--ink); }
+  button.theme:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px 18px;
+    flex-wrap: wrap;
+    margin: 16px 0 10px;
+  }
+  button.play {
+    font: inherit;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--surface);
+    background: var(--ink);
+    border: none;
+    border-radius: 999px;
+    padding: 9px 20px;
+    cursor: pointer;
+    min-width: 96px;
+  }
+  button.play:hover { opacity: 0.85; }
+  button.play:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .pos { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 12ch; }
+
+  .ctl { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); }
+  .ctl input[type="range"] { width: 130px; accent-color: var(--gold); }
+  .ctl input[type="checkbox"] { accent-color: var(--gold); width: 14px; height: 14px; }
+  .ctl b { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 2.2em; display: inline-block; }
+  button.dl {
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  button.dl:hover { color: var(--ink); }
+  button.dl:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button.dl:disabled { opacity: 0.5; cursor: wait; }
+
+  .tabs { display: flex; gap: 4px; margin: 18px 0 0; }
+  .tabs button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    background: none;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    padding: 7px 16px;
+    cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] {
+    color: var(--ink);
+    background: var(--surface);
+    border-color: var(--border);
+  }
+  .tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0 10px 10px 10px;
+    overflow: hidden;
+  }
+  .chart { display: flex; }
+  .yaxis { flex: 0 0 46px; border-right: 1px solid var(--grid); }
+  .yaxis svg { display: block; }
+  .scroll { flex: 1; overflow-x: auto; }
+  .scroll svg { display: block; cursor: crosshair; }
+
+  .legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 14px;
+    border-top: 1px solid var(--grid);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .legend .key { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 18px; height: 9px; border-radius: 3px; display: inline-block; }
+  .sw.melody { background: var(--melody); }
+  .sw.bass { background: var(--bass); }
+  .sw.dot16 { background: transparent; border: 2px solid var(--gold); height: 7px; width: 14px; }
+  .sw.blockline {
+    background: none;
+    height: 0;
+    width: 18px;
+    border-top: 2px dashed var(--muted);
+    border-radius: 0;
+  }
+
+  #retabPanel { padding: 14px 16px; }
+  #retabPanel .retabbar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+  #retabPanel pre {
+    margin: 0;
+    overflow-x: auto;
+    font-family: ui-monospace, Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+
+  #tip {
+    position: fixed;
+    pointer-events: none;
+    background: var(--ink);
+    color: var(--page);
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 7px 10px;
+    border-radius: 6px;
+    z-index: 10;
+    display: none;
+    max-width: 240px;
+    font-variant-numeric: tabular-nums;
+  }
+  #tip b { font-size: 13px; }
+
+  footer.note { margin-top: 14px; font-size: 12px; color: var(--muted); max-width: 78ch; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Государственный гимн СССР &middot; Soviet_Anthem.txt</p>
+      <h1>ソ連国歌 タブ譜プレーヤー</h1>
+      <p class="subtitle">ASCII タブ譜を公式スコア(4/4・♩=76)の拍グリッドで再生・表示します。金の縁取りが付点8分+16分の16分音符位置。ロールをクリックするとその位置から再生できます。</p>
+    </div>
+    <button class="theme" id="themeBtn" aria-label="テーマ切替">◐ テーマ</button>
+  </header>
+
+  <div class="toolbar">
+    <button class="play" id="playBtn">▶ 再生</button>
+    <span class="pos" id="pos">小節 1 ・ 拍 1.0</span>
+    <label class="ctl">♩ = <b id="bpmVal">76</b><input type="range" id="bpm" min="40" max="120" step="1" value="76" aria-label="テンポ"></label>
+    <label class="ctl"><input type="checkbox" id="chordsChk">コード伴奏</label>
+    <label class="ctl"><input type="checkbox" id="clickChk">クリック</label>
+    <label class="ctl"><input type="checkbox" id="loopChk">ループ</label>
+    <button class="dl" id="dlBtn">WAV をダウンロード</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button id="tabRoll" role="tab" aria-selected="true" aria-controls="rollPanel">ピアノロール</button>
+    <button id="tabRetab" role="tab" aria-selected="false" aria-controls="retabPanel">再組版タブ</button>
+  </div>
+
+  <div class="card">
+    <div id="rollPanel" role="tabpanel">
+      <div class="chart">
+        <div class="yaxis"><svg id="axisSvg"></svg></div>
+        <div class="scroll" id="scrollBox"><svg id="rollSvg" role="img" aria-label="ソ連国歌タブ譜のピアノロール。88拍・22小節・216音。"></svg></div>
+      </div>
+      <div class="legend">
+        <span class="key"><span class="sw melody"></span>高音弦(1〜3弦)</span>
+        <span class="key"><span class="sw bass"></span>低音弦(4〜6弦)</span>
+        <span class="key"><span class="sw dot16"></span>16分音符の位置(付点リズム)</span>
+        <span class="key"><span class="sw blockline"></span>タブの段区切り</span>
+      </div>
+    </div>
+    <div id="retabPanel" role="tabpanel" hidden>
+      <div class="retabbar"><button class="dl" id="copyBtn">コピー</button></div>
+      <pre id="retabPre"></pre>
+    </div>
+  </div>
+
+  <footer class="note">
+    拍位置は main.py の ANTHEM_TAB_ATTACK_BEATS(公式スコアと1977年録音、MIDI採譜との照合で確定)。
+    再生・WAV書き出しはブラウザ内 Karplus-Strong 合成で、main.py と同じアルゴリズム・同じ音量バランスです。
+    データは <code>uv run main.py --export-web</code> で生成された docs/data.js。
+  </footer>
+</div>
+
+<div id="tip"></div>
+
+<script src="data.js"></script>
+<script>
+const DATA = ANTHEM_DATA;
+
+/* ---- theme toggle ---- */
+{
+  const btn = document.getElementById('themeBtn');
+  const saved = localStorage.getItem('theme');
+  if (saved) document.documentElement.dataset.theme = saved;
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('theme', next);
+  });
+}
+
+/* ---- layout constants ---- */
+const BPB = 26;
+const RH = 13;
+const PAD_L = 10;
+const TOP_SECT = 22, TOP_CHORD = 24, TOP_BAR = 18;
+const TOP = TOP_SECT + TOP_CHORD + TOP_BAR;
+const MIDI_HI = 72, MIDI_LO = 40;
+const H = TOP + (MIDI_HI - MIDI_LO + 1) * RH + 10;
+const W = PAD_L + DATA.total * BPB + 20;
+
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const BLACK = new Set([1, 3, 6, 8, 10]);
+const noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+const SECTIONS = [
+  { from: 0,    to: 3.5,  label: 'ファンファーレ' },
+  { from: 3.5,  to: 36,   label: '主部「Союз нерушимый…」' },
+  { from: 36,   to: 72,   label: 'サビ「Славься, Отечество…」' },
+  { from: 72,   to: 88,   label: '結び・コーダ' },
+];
+
+const bx = beat => PAD_L + beat * BPB;
+const ry = midi => TOP + (MIDI_HI - midi) * RH;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+/* ---- roll SVG ---- */
+const svg = document.getElementById('rollSvg');
+svg.setAttribute('width', W);
+svg.setAttribute('height', H);
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+let g = '';
+for (let m = MIDI_LO; m <= MIDI_HI; m++) {
+  if (BLACK.has(m % 12)) {
+    g += `<rect x="0" y="${ry(m)}" width="${W}" height="${RH}" fill="var(--row-shade)"/>`;
+  }
+  if (m % 12 === 0) {
+    g += `<line x1="0" x2="${W}" y1="${ry(m) + RH}" y2="${ry(m) + RH}" stroke="var(--grid-bar)" stroke-width="1"/>`;
+  }
+}
+for (let b = 0; b <= DATA.total; b++) {
+  const x = bx(b);
+  const isBar = b % 4 === 0;
+  g += `<line x1="${x}" x2="${x}" y1="${isBar ? TOP_SECT + TOP_CHORD : TOP}" y2="${H - 10}" stroke="${isBar ? 'var(--grid-bar)' : 'var(--grid)'}" stroke-width="1"/>`;
+  if (isBar && b < DATA.total) {
+    g += `<text x="${x + 4}" y="${TOP - 5}" font-size="10.5" fill="var(--muted)">${b / 4 + 1}</text>`;
+  }
+}
+for (const blk of DATA.blocks.slice(1)) {
+  const x = bx(blk.start);
+  g += `<line x1="${x}" x2="${x}" y1="${TOP_SECT + TOP_CHORD}" y2="${H - 10}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.55"/>`;
+}
+for (const s of SECTIONS) {
+  const x1 = bx(s.from), x2 = bx(s.to);
+  g += `<line x1="${x1 + 1}" x2="${x2 - 1}" y1="12" y2="12" stroke="var(--muted)" stroke-width="1"/>`;
+  g += `<line x1="${x1 + 1}" x2="${x1 + 1}" y1="8" y2="16" stroke="var(--muted)" stroke-width="1"/>`;
+  g += `<line x1="${x2 - 1}" x2="${x2 - 1}" y1="8" y2="16" stroke="var(--muted)" stroke-width="1"/>`;
+  g += `<text x="${(x1 + x2) / 2}" y="15.5" font-size="10.5" fill="var(--ink-2)" text-anchor="middle" style="paint-order:stroke" stroke="var(--surface)" stroke-width="3">${esc(s.label)}</text>`;
+}
+for (const c of DATA.chords) {
+  const x = bx(c.beat);
+  g += `<line x1="${x}" x2="${x}" y1="${TOP_SECT + 8}" y2="${TOP_SECT + TOP_CHORD}" stroke="var(--grid-bar)" stroke-width="1"/>`;
+  g += `<text x="${x + 3}" y="${TOP_SECT + TOP_CHORD - 6}" font-size="11" font-weight="600" fill="var(--ink-2)">${esc(c.name)}</text>`;
+}
+DATA.events.forEach((e, i) => {
+  const melody = e.string <= 2;
+  const is16 = (e.beat * 4) % 2 === 1;
+  const x = bx(e.beat), y = ry(e.midi) + 2;
+  const w = Math.max(e.dur * BPB - 2, 4);
+  const ring = is16 ? ` stroke="var(--gold)" stroke-width="2"` : '';
+  g += `<rect class="note" data-i="${i}" x="${x}" y="${y}" width="${w}" height="${RH - 4}" rx="3" fill="${melody ? 'var(--melody)' : 'var(--bass)'}"${ring}/>`;
+  if (w >= 16) {
+    g += `<text x="${x + 4}" y="${y + RH - 6.5}" font-size="9" fill="var(--note-ink)" pointer-events="none">${e.fret}</text>`;
+  }
+});
+g += `<line id="playhead" x1="${bx(0)}" x2="${bx(0)}" y1="${TOP_SECT + TOP_CHORD}" y2="${H - 10}" stroke="var(--gold)" stroke-width="2"/>`;
+svg.innerHTML = g;
+
+const axis = document.getElementById('axisSvg');
+axis.setAttribute('width', 46);
+axis.setAttribute('height', H);
+let a = '';
+for (let m = MIDI_LO; m <= MIDI_HI; m++) {
+  if (m % 12 === 0 || m % 12 === 7) {
+    a += `<text x="40" y="${ry(m) + RH - 3.5}" font-size="10" fill="var(--muted)" text-anchor="end">${noteName(m)}</text>`;
+  }
+}
+axis.innerHTML = a;
+
+/* ---- tooltip ---- */
+const tip = document.getElementById('tip');
+svg.addEventListener('mouseover', ev => {
+  const t = ev.target;
+  if (!t.classList || !t.classList.contains('note')) { tip.style.display = 'none'; return; }
+  const e = DATA.events[+t.dataset.i];
+  const bar = Math.floor(e.beat / 4) + 1;
+  const inBar = e.beat - (bar - 1) * 4 + 1;
+  const blk = DATA.blocks.findIndex(b => e.beat >= b.start && e.beat < b.start + b.beats) + 1;
+  tip.innerHTML = `<b>${noteName(e.midi)}</b> &mdash; ${e.string + 1}弦 ${e.fret}フレット<br>` +
+    `小節 ${bar} &middot; 拍 ${inBar.toFixed(2).replace(/\.?0+$/, '')} (タブ ${blk} 段)<br>` +
+    `次の発音まで ${e.dur} 拍`;
+  tip.style.display = 'block';
+});
+svg.addEventListener('mousemove', ev => {
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - 250) + 'px';
+  tip.style.top = (ev.clientY + 16) + 'px';
+});
+svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+/* ---- tabs ---- */
+const tabRoll = document.getElementById('tabRoll');
+const tabRetab = document.getElementById('tabRetab');
+const rollPanel = document.getElementById('rollPanel');
+const retabPanel = document.getElementById('retabPanel');
+document.getElementById('retabPre').textContent = DATA.retab;
+function selectTab(which) {
+  const roll = which === 'roll';
+  tabRoll.setAttribute('aria-selected', roll);
+  tabRetab.setAttribute('aria-selected', !roll);
+  rollPanel.hidden = !roll;
+  retabPanel.hidden = roll;
+}
+tabRoll.addEventListener('click', () => selectTab('roll'));
+tabRetab.addEventListener('click', () => selectTab('retab'));
+document.getElementById('copyBtn').addEventListener('click', async ev => {
+  await navigator.clipboard.writeText(DATA.retab);
+  ev.target.textContent = 'コピーしました';
+  setTimeout(() => { ev.target.textContent = 'コピー'; }, 1500);
+});
+
+/* ---- synthesis (same algorithm and balance as main.py) ---- */
+function ksInto(out, sr, midi) {
+  const freq = 440 * 2 ** ((midi - 69) / 12);
+  const period = Math.round(sr / freq);
+  for (let i = 0; i <= period; i++) out[i] = Math.random() * 2 - 1;
+  for (let i = period + 1; i < out.length; i++) {
+    out[i] = 0.996 * 0.5 * (out[i - period] + out[i - period - 1]);
+  }
+}
+function clickInto(out, sr, accent) {
+  const freq = accent ? 1568 : 1047;
+  const amp = accent ? 0.20 : 0.12;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / sr;
+    out[i] = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 90) * amp;
+  }
+}
+
+const bufCache = new Map();
+function ksBuffer(ac, midi) {
+  const key = 'ks' + midi;
+  if (!bufCache.has(key) || bufCache.get(key).sampleRate !== ac.sampleRate) {
+    const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.5), ac.sampleRate);
+    ksInto(buf.getChannelData(0), ac.sampleRate, midi);
+    bufCache.set(key, buf);
+  }
+  return bufCache.get(key);
+}
+function clickBuffer(ac, accent) {
+  const key = 'ck' + accent;
+  if (!bufCache.has(key) || bufCache.get(key).sampleRate !== ac.sampleRate) {
+    const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.05), ac.sampleRate);
+    clickInto(buf.getChannelData(0), ac.sampleRate, accent);
+    bufCache.set(key, buf);
+  }
+  return bufCache.get(key);
+}
+
+const chordsChk = document.getElementById('chordsChk');
+const clickChk = document.getElementById('clickChk');
+const loopChk = document.getElementById('loopChk');
+const bpmSlider = document.getElementById('bpm');
+const bpmVal = document.getElementById('bpmVal');
+const spb = () => 60 / +bpmSlider.value;
+
+// schedule the whole piece from fromBeat into any AudioContext-like dest
+function scheduleAll(ac, dest, fromBeat, t0, gainScale) {
+  const mk = (buf, gain, when) => {
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const gn = ac.createGain();
+    gn.gain.value = gain * gainScale;
+    src.connect(gn).connect(dest);
+    src.start(when);
+    return src;
+  };
+  const started = [];
+  const evs = [...DATA.events].sort((p, q) => p.beat - q.beat || q.string - p.string);
+  let prevBeat = -1, k = 0;
+  for (const e of evs) {
+    k = e.beat !== prevBeat ? 0 : k + 1;
+    prevBeat = e.beat;
+    if (e.beat < fromBeat) continue;
+    started.push(mk(ksBuffer(ac, e.midi), e.string >= 3 ? 0.32 : 0.45,
+                    t0 + (e.beat - fromBeat) * spb() + k * 0.013));
+  }
+  if (chordsChk.checked) {
+    for (const c of DATA.chords) {
+      if (c.beat < fromBeat) continue;
+      c.midis.forEach((midi, j) => {
+        started.push(mk(ksBuffer(ac, midi), 0.12,
+                        t0 + (c.beat - fromBeat) * spb() + j * 0.012));
+      });
+    }
+  }
+  if (clickChk.checked) {
+    for (let b = Math.ceil(fromBeat); b <= DATA.total; b++) {
+      started.push(mk(clickBuffer(ac, b % 4 === 0), 1.0, t0 + (b - fromBeat) * spb()));
+    }
+  }
+  return started;
+}
+
+/* ---- live playback ---- */
+let ctx = null, playing = false, startBeat = 0, t0 = 0, sources = [], raf = 0;
+const playBtn = document.getElementById('playBtn');
+const posEl = document.getElementById('pos');
+const scrollBox = document.getElementById('scrollBox');
+const playhead = document.getElementById('playhead');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function setPlayhead(beat) {
+  const x = bx(beat);
+  playhead.setAttribute('x1', x);
+  playhead.setAttribute('x2', x);
+  const bar = Math.floor(beat / 4) + 1;
+  const inBar = beat - (bar - 1) * 4 + 1;
+  posEl.textContent = `小節 ${Math.min(bar, Math.ceil(DATA.total / 4))} ・ 拍 ${inBar.toFixed(1)}`;
+}
+
+function stop() {
+  playing = false;
+  cancelAnimationFrame(raf);
+  for (const s of sources) { try { s.stop(); } catch (_) {} }
+  sources = [];
+  playBtn.textContent = '▶ 再生';
+}
+
+function play(fromBeat) {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  stop();
+  playing = true;
+  startBeat = fromBeat;
+  playBtn.textContent = '⏸ 停止';
+  const comp = ctx.createDynamicsCompressor();
+  comp.connect(ctx.destination);
+  t0 = ctx.currentTime + 0.08;
+  sources = scheduleAll(ctx, comp, fromBeat, t0, 0.55);
+
+  const tick = () => {
+    if (!playing) return;
+    const beat = startBeat + Math.max(0, ctx.currentTime - t0) / spb();
+    if (beat >= DATA.total + 1.5) {
+      if (loopChk.checked) { play(0); return; }
+      stop();
+      setPlayhead(0);
+      return;
+    }
+    const shown = Math.min(beat, DATA.total);
+    setPlayhead(shown);
+    if (!reduceMotion && !rollPanel.hidden) {
+      const target = bx(shown) - scrollBox.clientWidth * 0.4;
+      if (Math.abs(scrollBox.scrollLeft - target) > 4) scrollBox.scrollLeft = target;
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+}
+
+playBtn.addEventListener('click', () => { playing ? stop() : play(startBeat); });
+document.addEventListener('keydown', ev => {
+  if (ev.code === 'Space' && !ev.target.closest('button, input')) {
+    ev.preventDefault();
+    playing ? stop() : play(startBeat);
+  }
+});
+bpmSlider.addEventListener('input', () => {
+  bpmVal.textContent = bpmSlider.value;
+  if (playing) {
+    const beat = Math.min(startBeat + Math.max(0, ctx.currentTime - t0) / spb(), DATA.total);
+    play(beat);  // restart from the current position at the new tempo
+  }
+});
+for (const el of [chordsChk, clickChk]) {
+  el.addEventListener('change', () => {
+    if (playing) {
+      const beat = Math.min(startBeat + Math.max(0, ctx.currentTime - t0) / spb(), DATA.total);
+      play(beat);
+    }
+  });
+}
+
+svg.addEventListener('click', ev => {
+  if (ev.target.classList && ev.target.classList.contains('note')) {
+    play(DATA.events[+ev.target.dataset.i].beat);
+    return;
+  }
+  const pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const beat = Math.max(0, Math.min(DATA.total, (loc.x - PAD_L) / BPB));
+  const snapped = Math.round(beat * 2) / 2;
+  if (playing) { play(snapped); } else { startBeat = snapped; setPlayhead(snapped); }
+});
+
+/* ---- WAV download (OfflineAudioContext, normalized like main.py) ---- */
+const dlBtn = document.getElementById('dlBtn');
+dlBtn.addEventListener('click', async () => {
+  dlBtn.disabled = true;
+  dlBtn.textContent = 'レンダリング中…';
+  try {
+    const sr = 44100;
+    const seconds = DATA.total * spb() + 2.0;
+    const oac = new OfflineAudioContext(1, Math.ceil(sr * seconds), sr);
+    bufCache.clear();  // buffers are per-sample-rate
+    scheduleAll(oac, oac.destination, 0, 0, 1.0);
+    const rendered = await oac.startRendering();
+    bufCache.clear();
+    const x = rendered.getChannelData(0);
+    let peak = 0;
+    for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+    const scale = peak > 0 ? 0.85 / peak : 1;
+    const wav = new DataView(new ArrayBuffer(44 + x.length * 2));
+    const s4 = (o, s) => { for (let i = 0; i < 4; i++) wav.setUint8(o + i, s.charCodeAt(i)); };
+    s4(0, 'RIFF'); wav.setUint32(4, 36 + x.length * 2, true); s4(8, 'WAVE');
+    s4(12, 'fmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true);
+    wav.setUint16(22, 1, true); wav.setUint32(24, sr, true);
+    wav.setUint32(28, sr * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true);
+    s4(36, 'data'); wav.setUint32(40, x.length * 2, true);
+    for (let i = 0; i < x.length; i++) {
+      wav.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i] * scale)) * 32767, true);
+    }
+    const url = URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' }));
+    const aEl = document.createElement('a');
+    aEl.href = url;
+    aEl.download = `anthem_Soviet_Anthem_${bpmSlider.value}bpm.wav`;
+    aEl.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } finally {
+    dlBtn.disabled = false;
+    dlBtn.textContent = 'WAV をダウンロード';
+  }
+});
+
+setPlayhead(0);
+</script>
+</body>
+</html>

@@ -20,6 +20,7 @@ uv run main.py                        # タブ譜を76 BPMでWAVに書き出し
 uv run main.py --bpm 60 --loop 2      # ゆっくり2回繰り返し
 uv run main.py --tab-chords           # コードストラム伴奏を追加
 uv run main.py --tab-retab            # リズム正確なグリッドでTABを再組版して表示
+uv run main.py --export-web           # docs/data.js (Web UI用データ) を書き出し
 uv run main.py --no-click             # クリック音なし
 ```
 
@@ -35,3 +36,14 @@ uv run main.py --no-click             # クリック音なし
 `uv run main.py --tab-retab > Soviet_Anthem_retab.txt` でファイルに保存できます。
 
 出力は `anthem_*.wav`(44.1kHz / 16bit / mono)。
+
+## Web UI (GitHub Pages)
+
+`docs/` にブラウザ版プレーヤーがあります。ピアノロール表示・Karplus-Strong再生
+(main.py と同じアルゴリズム)・BPM/コード伴奏/クリック/ループ制御・再組版タブ表示・
+WAVダウンロードに対応。依存ゼロの静的ページなので、リポジトリの
+Settings → Pages で「Deploy from a branch / master / docs」を選ぶだけで公開できます。
+
+タブ譜や拍グリッドを変更した場合は `uv run main.py --export-web` で
+`docs/data.js` を再生成してください(Web UI はこのデータを読むだけで、
+パーサーやリズム解釈を二重実装していません)。

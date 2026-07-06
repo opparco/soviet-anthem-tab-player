@@ -28,50 +28,59 @@ BASE_MIDI = [67, 62, 58, 53, 48, 43]
 # Standard tuning for ASCII tab input (top line high e, bottom line low E).
 STANDARD_MIDI = [64, 59, 55, 50, 45, 40]
 
-# Rhythmic layout for Soviet_Anthem.txt: opening fanfare, then nine 4-bar systems.
-ANTHEM_TAB_BLOCK_BEATS = [4.0] + [16.0] * 9
+# Rhythmic layout for Soviet_Anthem.txt, matched against the official score
+# (4/4, quarter = 76) and the 1977 instrumental recording. The fanfare block
+# holds one chord for 3.5 beats; the eighth-note pickup that follows is the
+# first attack of the next block. Blocks 2-8 are one pickup + two 4/4 bars
+# (8 beats; block 5 adds a half-beat walkup into the chorus). Block 9 spans
+# three bars, and block 10 ends with the coda, whose final chord rings
+# through the last 4 beats.
+ANTHEM_TAB_BLOCK_BEATS = [3.5, 8.0, 8.0, 8.0, 8.5, 8.0, 8.0, 8.0, 12.0, 16.0]
 
 # Attack grids for Soviet_Anthem.txt. Each inner list maps the sorted attack
-# columns in that tab block to beat positions within the block.
+# columns in that tab block to beat positions within the block. Offsets at
+# .25/.75 are the score's dotted-eighth + sixteenth figures; two equal beats
+# mean those columns are one rolled chord.
 ANTHEM_TAB_ATTACK_BEATS = [
     [0.0],
-    [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0],
-    [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.0, 10.0, 11.0, 11.5],
-    [0.5, 1.5, 2.5, 4.0, 4.5, 5.5, 7.0, 7.5, 8.5, 10.0, 10.5, 11.5],
-    [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.0, 12.0, 12.5],
-    [0.5, 1.5, 2.0, 3.0, 4.0, 5.0, 5.5, 6.5, 7.5, 8.5, 9.0, 10.0, 11.0, 11.5, 12.5],
-    [0.5, 1.5, 2.0, 3.0, 4.0, 5.0, 5.5, 6.5, 7.5, 9.0, 10.0, 10.5, 11.5, 12.0, 13.0],
-    [0.5, 1.5, 2.0, 3.0, 4.0, 4.5, 5.5, 6.0, 7.0, 8.0, 8.5, 9.5, 10.5, 11.0, 12.0, 12.5, 13.5, 14.5, 15.0],
-    [0.5, 1.5, 2.5, 3.5, 4.0, 5.0, 5.5, 6.5, 7.5, 8.0, 9.0, 10.0, 10.5, 11.5, 12.5, 13.5, 14.0, 15.0],
-    [0.5, 1.5, 2.0, 3.0, 4.0, 4.5, 5.5, 6.5, 7.5, 8.5, 9.0, 10.5, 11.0, 12.0, 13.0, 14.0, 15.0],
+    [0.0, 0.5, 1.5, 2.25, 2.5, 3.5, 4.0, 4.5, 5.5, 6.25, 6.5, 7.5],
+    [0.0, 0.5, 1.5, 2.0, 2.5, 3.5, 4.0, 4.5, 5.5, 6.0, 6.5, 7.0, 7.5],
+    [0.0, 0.5, 1.5, 2.25, 2.5, 3.5, 4.0, 4.5, 5.5, 6.25, 6.5, 7.5],
+    [0.0, 0.5, 1.5, 2.0, 2.5, 3.5, 4.0, 4.5, 5.5, 6.25, 6.5, 7.0, 7.5, 8.0],
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5],
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5],
+    [0.0, 0.5, 1.0, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 3.75, 4.0, 4.5, 5.0, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5],
+    [0.0, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 10.0, 10.5, 11.0, 11.5],
+    [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 5.5, 6.0, 7.0, 7.75, 8.0, 10.0, 11.0, 12.0],
 ]
 
-# Optional standard-tuning chord backing for Soviet_Anthem.txt, one chord per
-# measure. This is intentionally separate from the tab notes so it can be
-# adjusted by ear without changing the melody/fingering source.
+# Optional standard-tuning chord backing for Soviet_Anthem.txt as
+# (absolute beat, chord) events. Derived from the tab's own bass notes; this
+# is intentionally separate from the tab notes so it can be adjusted by ear
+# without changing the melody/fingering source.
 ANTHEM_TAB_CHORDS = [
-    ["C"],
-    ["G", "Bm", "C", "G"],
-    ["Am", "A/G", "A/G", "D"],
-    ["G", "D", "Em", "Bm"],
-    ["C", "G", "A7", "D"],
-    ["G", "D", "D", "D"],
-    ["Em", "Bm", "Bm", "Bm"],
-    ["C", "C", "C", "C"],
-    ["Am", "D", "G", "G"],
-    ["C", "G", "D", "G"],
+    (0.0, "C"), (4.0, "G"), (6.0, "Bm"), (8.0, "C"), (10.0, "G"),
+    (12.0, "Am"), (14.0, "Am/G"), (16.0, "C"), (18.0, "D7"),
+    (20.0, "G"), (22.0, "D"), (24.0, "Em"), (26.0, "Bm"),
+    (28.0, "C"), (30.0, "G"), (32.0, "A7"), (34.0, "D7"),
+    (36.0, "G"), (40.0, "D"), (44.0, "Em"), (48.0, "Bm"),
+    (52.0, "C"), (60.0, "Am"), (64.0, "G"), (66.0, "Em"),
+    (68.0, "Bm"), (70.0, "Em"), (72.0, "Em"), (76.0, "C"),
+    (78.0, "G/B"), (80.0, "D"), (83.0, "D7"), (84.0, "G"),
 ]
 
 CHORD_VOICINGS = {
     # string index: 0 = high e, 5 = low E
-    "A/G": [(0, 0), (1, 2), (2, 2), (3, 2), (5, 3)],
     "A7": [(0, 0), (1, 2), (2, 0), (3, 2), (4, 0)],
     "Am": [(0, 0), (1, 1), (2, 2), (3, 2), (4, 0)],
+    "Am/G": [(0, 0), (1, 1), (2, 2), (3, 2), (5, 3)],
     "Bm": [(0, 2), (1, 3), (2, 4), (3, 4), (4, 2)],
     "C": [(0, 0), (1, 1), (2, 0), (3, 2), (4, 3)],
     "D": [(0, 2), (1, 3), (2, 2), (3, 0)],
+    "D7": [(0, 2), (1, 1), (2, 2), (3, 0)],
     "Em": [(0, 0), (1, 0), (2, 0), (3, 2), (4, 2), (5, 0)],
     "G": [(0, 3), (1, 0), (2, 0), (3, 0), (4, 2), (5, 3)],
+    "G/B": [(0, 3), (1, 0), (2, 0), (3, 0), (4, 2)],
 }
 
 # Measures per phrase.
@@ -333,20 +342,18 @@ def print_tab_grid(path: str) -> None:
 
 
 def anthem_tab_chord_events() -> list[tuple[float, str]]:
-    events: list[tuple[float, str]] = []
-    offset = 0.0
-    for block_chords, block_beats in zip(ANTHEM_TAB_CHORDS, ANTHEM_TAB_BLOCK_BEATS):
-        if len(block_chords) != int(block_beats / 4):
-            raise SystemExit("ANTHEM_TAB_CHORDS must contain one chord per measure")
-        for measure, chord in enumerate(block_chords):
-            events.append((offset + measure * 4, chord))
-        offset += block_beats
-    return events
+    total_beats = sum(ANTHEM_TAB_BLOCK_BEATS)
+    for beat, chord in ANTHEM_TAB_CHORDS:
+        if chord not in CHORD_VOICINGS:
+            raise SystemExit(f"no voicing defined for chord {chord!r}")
+        if not 0 <= beat < total_beats:
+            raise SystemExit(f"chord beat {beat:g} outside the tab ({total_beats:g} beats)")
+    return list(ANTHEM_TAB_CHORDS)
 
 
 def print_anthem_tab_chords() -> None:
-    for i, block in enumerate(ANTHEM_TAB_CHORDS, 1):
-        print(f"{i:>2}. " + " | ".join(block))
+    for beat, chord in ANTHEM_TAB_CHORDS:
+        print(f"beat {beat:>4g}  bar {int(beat // 4) + 1:>2}  {chord}")
 
 
 def render_events(events: list[tuple[float, int, int]], total_beats: float, bpm: int,

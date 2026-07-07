@@ -253,6 +253,7 @@
     <button class="play" id="playBtn">▶ 再生</button>
     <span class="pos" id="pos">小節 1 ・ 拍 1.0</span>
     <label class="ctl">♩ = <b id="bpmVal">76</b><input type="range" id="bpm" min="40" max="120" step="1" value="76" aria-label="テンポ"></label>
+    <label class="ctl">キー <b id="keyVal">±0</b><input type="range" id="key" min="-6" max="6" step="1" value="0" aria-label="キー(半音単位の移調)"></label>
     <label class="ctl"><input type="checkbox" id="chordsChk">コード伴奏</label>
     <label class="ctl"><input type="checkbox" id="clickChk">クリック</label>
     <label class="ctl"><input type="checkbox" id="loopChk">ループ</label>
@@ -482,6 +483,10 @@ const loopChk = document.getElementById('loopChk');
 const bpmSlider = document.getElementById('bpm');
 const bpmVal = document.getElementById('bpmVal');
 const spb = () => 60 / +bpmSlider.value;
+const keySlider = document.getElementById('key');
+const keyVal = document.getElementById('keyVal');
+const keyShift = () => +keySlider.value;
+const fmtKey = v => v > 0 ? '+' + v : v < 0 ? String(v) : '±0';
 
 // schedule the whole piece from fromBeat into any AudioContext-like dest
 function scheduleAll(ac, dest, fromBeat, t0, gainScale) {
@@ -495,20 +500,21 @@ function scheduleAll(ac, dest, fromBeat, t0, gainScale) {
     return src;
   };
   const started = [];
+  const key = keyShift();
   const evs = [...DATA.events].sort((p, q) => p.beat - q.beat || q.string - p.string);
   let prevBeat = -1, k = 0;
   for (const e of evs) {
     k = e.beat !== prevBeat ? 0 : k + 1;
     prevBeat = e.beat;
     if (e.beat < fromBeat) continue;
-    started.push(mk(ksBuffer(ac, e.midi), e.string >= 3 ? 0.32 : 0.45,
+    started.push(mk(ksBuffer(ac, e.midi + key), e.string >= 3 ? 0.32 : 0.45,
                     t0 + (e.beat - fromBeat) * spb() + k * 0.013));
   }
   if (chordsChk.checked) {
     for (const c of DATA.chords) {
       if (c.beat < fromBeat) continue;
       c.midis.forEach((midi, j) => {
-        started.push(mk(ksBuffer(ac, midi), 0.12,
+        started.push(mk(ksBuffer(ac, midi + key), 0.12,
                         t0 + (c.beat - fromBeat) * spb() + j * 0.012));
       });
     }
@@ -592,6 +598,13 @@ bpmSlider.addEventListener('input', () => {
     play(beat);  // restart from the current position at the new tempo
   }
 });
+keySlider.addEventListener('input', () => {
+  keyVal.textContent = fmtKey(keyShift());
+  if (playing) {
+    const beat = Math.min(startBeat + Math.max(0, ctx.currentTime - t0) / spb(), DATA.total);
+    play(beat);
+  }
+});
 for (const el of [chordsChk, clickChk]) {
   el.addEventListener('change', () => {
     if (playing) {
@@ -644,7 +657,8 @@ dlBtn.addEventListener('click', async () => {
     const url = URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' }));
     const aEl = document.createElement('a');
     aEl.href = url;
-    aEl.download = `anthem_Soviet_Anthem_${bpmSlider.value}bpm.wav`;
+    const keyTag = keyShift() ? `_key${fmtKey(keyShift()).replace('±', '')}` : '';
+    aEl.download = `anthem_Soviet_Anthem_${bpmSlider.value}bpm${keyTag}.wav`;
     aEl.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   } finally {

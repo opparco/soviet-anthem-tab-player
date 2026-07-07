@@ -7,6 +7,7 @@ to the official score (4/4, quarter = 76) and the 1977 recording.
 Usage:
     uv run main.py                       # render the tab at 76 BPM
     uv run main.py --bpm 60 --loop 2     # slower, played twice
+    uv run main.py --key 1               # transpose up a semitone (capo 1)
     uv run main.py --tab-chords          # add strummed chord backing
     uv run main.py --tab-retab           # print a rhythm-accurate retab
 """
@@ -276,7 +277,8 @@ def export_web(path: str, out_path: str) -> None:
 
 def render_events(events: list[tuple[float, int, int]], total_beats: float, bpm: int,
                   with_click: bool, count_in: bool, loops: int,
-                  chord_events: list[tuple[float, str]] | None = None) -> np.ndarray:
+                  chord_events: list[tuple[float, str]] | None = None,
+                  key: int = 0) -> np.ndarray:
     spb = 60.0 / bpm
     lead = 4.0 if count_in else 0.0
     loop_len = total_beats * spb
@@ -300,11 +302,11 @@ def render_events(events: list[tuple[float, int, int]], total_beats: float, bpm:
             k = 0 if beat != prev_beat else k + 1
             prev_beat = beat
             vol = 0.32 if string >= 3 else 0.45
-            add(karplus_strong(midi) * vol, base + beat * spb + k * 0.013)
+            add(karplus_strong(midi + key) * vol, base + beat * spb + k * 0.013)
         for beat, chord in chord_events or []:
             voicing = CHORD_VOICINGS[chord]
             for k, (string, fret) in enumerate(sorted(voicing, reverse=True)):
-                midi = STANDARD_MIDI[string] + fret
+                midi = STANDARD_MIDI[string] + fret + key
                 add(karplus_strong(midi) * 0.12, base + beat * spb + k * 0.012)
         if with_click:
             for b in range(int(total_beats) + 1):
@@ -330,6 +332,8 @@ def main() -> None:
     ap.add_argument("--tab", default="Soviet_Anthem.txt",
                     help="ASCII tab file in standard tuning (default: Soviet_Anthem.txt)")
     ap.add_argument("--bpm", type=int, default=76)
+    ap.add_argument("--key", type=int, default=0,
+                    help="transpose in semitones, e.g. 1 = half step up / capo 1 (default: 0)")
     ap.add_argument("--loop", type=int, default=1, help="repeat count")
     ap.add_argument("--tab-chords", action="store_true",
                     help="add strummed chord backing to the playback")
@@ -354,11 +358,12 @@ def main() -> None:
     if not events:
         raise SystemExit(f"no tab notes found in {args.tab}")
     label = Path(args.tab).stem
-    out = args.out or f"anthem_{label}_{args.bpm}bpm.wav"
+    key_tag = f"_key{args.key:+d}" if args.key else ""
+    out = args.out or f"anthem_{label}_{args.bpm}bpm{key_tag}.wav"
     chord_events = anthem_tab_chord_events() if args.tab_chords else None
     signal = render_events(events, total_beats, args.bpm,
                            not args.no_click, not args.no_count_in, args.loop,
-                           chord_events)
+                           chord_events, args.key)
     write_wav(out, signal)
     print(f"wrote {out} ({len(events)} tab notes, {total_beats * args.loop:.1f} beats "
           f"at {args.bpm} BPM, {len(signal) / SR:.1f}s)")
